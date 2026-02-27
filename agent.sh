@@ -4,15 +4,16 @@ export API_KEY=x
 export MODEL_NAME="Qwen/Qwen3.5-27B"
 export API_URL="http://gx10-96b6:8000/v1/chat/completions"
 
-export API_URL="http://127.0.0.1:11434/v1/chat/completions"
-export MODEL_NAME="glm-4.6:cloud"
+#export API_URL="http://127.0.0.1:11434/v1/chat/completions"
+#export MODEL_NAME="glm-4.6:cloud"
 export CONVERSATION_FILE="conversation.json"
 
 rm ${CONVERSATION_FILE} || true
 
 # Check if conversation file exists, create if not
 if [[ ! -f "$CONVERSATION_FILE" ]]; then
-    cat > "$CONVERSATION_FILE" << EOF
+    echo "" > "$CONVERSATION_FILE"
+    cat >> "$CONVERSATION_FILE" << EOF
 {
   "model": "${MODEL_NAME}",
 EOF
@@ -23,12 +24,35 @@ EOF
       "content": "You are a helpful assistant."
     }
   ],
+EOF
+    cat >> "$CONVERSATION_FILE" << EOF
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_horoscope",
+        "description": "Get today's horoscope for an astrological sign.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "sign": {
+                    "type": "string",
+                    "description": "An astrological sign like Taurus or Aquarius"
+                }
+            },
+            "required": ["sign"]
+        }
+      }
+    }
+ ],
+EOF
+    cat >> "$CONVERSATION_FILE" << 'EOF'
   "stream": true
 }
 EOF
 fi
 
-# cat $CONVERSATION_FILE
+cat $CONVERSATION_FILE
 
 echo "=== AI Agent (Ctrl+C to exit) ==="
 echo "Current conversation: $(jq '.messages | length' "$CONVERSATION_FILE") messages"
@@ -58,10 +82,10 @@ while true; do
     RAW_FILE=$(mktemp)
     
     # Make streaming request and save raw output
-    curl -N -s  "$API_URL" \
+    curl -v -N -s  "$API_URL" \
         -H "Content-Type: application/json" \
         -H "Authorization: Bearer $API_KEY" \
-        -d "@$CONVERSATION_FILE" |  while read -r line; do 
+        -d "@$CONVERSATION_FILE" | tee x.txt |  while read -r line; do 
                # Output raw line for debugging, if needed
                echo "$line" >&2; 
                DATA="${line#data: }"; 
@@ -73,6 +97,7 @@ while true; do
                echo -n $CHUNK | jq -j >&2; 
                echo "${line}"; 
             done > "$RAW_FILE"
+    cat $RAW_FILE
 
     
     # Process the raw output line by line

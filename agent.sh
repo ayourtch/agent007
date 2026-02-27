@@ -47,6 +47,8 @@ EOF
  ],
 EOF
     cat >> "$CONVERSATION_FILE" << 'EOF'
+  "logprobs": true,
+  "top_logprobs": 5,
   "stream": true
 }
 EOF
